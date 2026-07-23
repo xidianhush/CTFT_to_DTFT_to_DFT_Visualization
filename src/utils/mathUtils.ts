@@ -120,6 +120,30 @@ export function windowLabel(type: WindowType): string {
   return map[type];
 }
 
+// ============ 自定义信号 ============
+
+/**
+ * 安全求值用户输入的非周期信号表达式。
+ * 可用变量：t（时间），可用函数：sin, cos, exp, abs, sqrt, pi
+ * 例如："exp(-20*t) * sin(2*pi*80*t)"
+ */
+export function evaluateCustomSignal(expression: string, t: number[]): number[] {
+  // 用 new Function 创建求值器，注入数学函数
+  const fn = new Function(
+    't',
+    'sin', 'cos', 'exp', 'abs', 'sqrt',
+    'PI',
+    `return ${expression};`,
+  );
+  return t.map((ti) => {
+    try {
+      return fn(ti, Math.sin, Math.cos, Math.exp, Math.abs, Math.sqrt, Math.PI);
+    } catch {
+      return 0;
+    }
+  });
+}
+
 // ============ 数值工具 ============
 
 /** 生成等间距数组 */

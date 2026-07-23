@@ -71,10 +71,10 @@ export default function SignalChart({
 
       switch (renderMode) {
         case 'continuous':
-          drawContinuousLine(ctx, data, xScale, yScale, '#2563eb', 1, margin);
+          drawContinuousLine(ctx, data, xScale, yScale);
           break;
         case 'stem':
-          drawStemPlot(ctx, data, xScale, yScale, '#dc2626', margin);
+          drawStemPlot(ctx, data, xScale, yScale);
           break;
         case 'dft-overlay':
           drawDFTOverlay(ctx, data, overlayData || [], xScale, yScale, margin);
@@ -89,7 +89,7 @@ export default function SignalChart({
     <canvas
       ref={canvasRef}
       style={{ width, height }}
-      className="rounded border border-gray-200 bg-white"
+      className="rounded border border-gray-700 bg-gray-900"
     />
   );
 }

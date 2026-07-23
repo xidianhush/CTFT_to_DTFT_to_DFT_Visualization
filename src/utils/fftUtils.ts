@@ -12,7 +12,8 @@ function mag(real: number, imag: number, N: number): number {
 }
 
 /**
- * 近似计算 CTFT（连续时间傅里叶变换）
+ * 近似计算 CTFT（连续时间傅里叶变换）。
+ * 展示正负频率的对称频谱。
  */
 export function computeCTFT(
   signal: number[],
@@ -26,7 +27,7 @@ export function computeCTFT(
   const phaseData: Point2D[] = [];
 
   for (let i = 0; i < freqPoints; i++) {
-    const f = (freqMax * i) / (freqPoints - 1);
+    const f = -freqMax + (2 * freqMax * i) / (freqPoints - 1);
     const omega = 2 * Math.PI * f;
     let real = 0;
     let imag = 0;
@@ -41,31 +42,34 @@ export function computeCTFT(
 }
 
 /**
- * 计算 DTFT 连续包络（离散时间傅里叶变换）
+ * 计算 DTFT 连续包络（离散时间傅里叶变换）。
+ * DTFT 在频域是周期性的，周期为 Fs。
+ *
  * @param samples 时域采样序列
  * @param Fs 采样率
- * @param freqPoints 频率点数
- * @returns 归一化物理频率和幅度/相位
+ * @param freqPoints 频率网格点数
+ * @param omegaMin 数字角频率下限（默认 -2π，显示 2 个周期）
+ * @param omegaMax 数字角频率上限（默认 2π）
  */
 export function computeDTFT(
   samples: number[],
   Fs: number,
   freqPoints: number = 256,
+  omegaMin: number = -2 * Math.PI,
+  omegaMax: number = 2 * Math.PI,
 ): SpectrumResult {
   const N = samples.length;
   const magData: Point2D[] = [];
   const phaseData: Point2D[] = [];
 
   for (let i = 0; i < freqPoints; i++) {
-    // ω 从 0 到 π（数字角频率）
-    const omega = (Math.PI * i) / (freqPoints - 1);
+    const omega = omegaMin + ((omegaMax - omegaMin) * i) / (freqPoints - 1);
     let real = 0;
     let imag = 0;
     for (let n = 0; n < N; n++) {
       real += samples[n] * Math.cos(omega * n);
       imag -= samples[n] * Math.sin(omega * n);
     }
-    // 映射到物理频率 f = ω·Fs / (2π)
     const f = (omega * Fs) / (2 * Math.PI);
     magData.push({ x: f, y: mag(real, imag, N) });
     phaseData.push({ x: f, y: phase(real, imag) });

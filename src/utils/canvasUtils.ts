@@ -41,12 +41,12 @@ export function drawAxes(
   const xScale = d3.scaleLinear().domain([config.xMin, config.xMax]).range([0, plotW]);
   const yScale = d3.scaleLinear().domain([config.yMin, config.yMax]).range([plotH, 0]);
 
-  // 背景
-  ctx.fillStyle = '#fafafa';
+  // 深色背景
+  ctx.fillStyle = '#111122';
   ctx.fillRect(margin.left, margin.top, plotW, plotH);
 
-  // 网格
-  ctx.strokeStyle = '#e5e7eb';
+  // 网格（暗色）
+  ctx.strokeStyle = '#1e1e3a';
   ctx.lineWidth = 0.5;
   const xTicks = xScale.ticks(8);
   const yTicks = yScale.ticks(6);
@@ -67,7 +67,7 @@ export function drawAxes(
   }
 
   // 坐标轴线
-  ctx.strokeStyle = '#374151';
+  ctx.strokeStyle = '#4b5563';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(margin.left, margin.top);
@@ -76,7 +76,7 @@ export function drawAxes(
   ctx.stroke();
 
   // 刻度标签
-  ctx.fillStyle = '#4b5563';
+  ctx.fillStyle = '#9ca3af';
   ctx.font = '10px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
@@ -93,7 +93,7 @@ export function drawAxes(
   }
 
   // 轴标签
-  ctx.fillStyle = '#1f2937';
+  ctx.fillStyle = '#d1d5db';
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(config.xLabel, margin.left + plotW / 2, height - 4);
@@ -124,7 +124,7 @@ export function drawContinuousLine(
   data: Point2D[],
   xScale: d3.ScaleLinear<number, number>,
   yScale: d3.ScaleLinear<number, number>,
-  color: string = '#2563eb',
+  color: string = '#60a5fa',
   alpha: number = 1,
   margin = { top: 30, left: 55 },
 ): void {
@@ -155,7 +155,7 @@ export function drawStemPlot(
   data: Point2D[],
   xScale: d3.ScaleLinear<number, number>,
   yScale: d3.ScaleLinear<number, number>,
-  color: string = '#dc2626',
+  color: string = '#f87171',
   margin = { top: 30, left: 55 },
 ): void {
   if (data.length === 0) return;
@@ -171,13 +171,11 @@ export function drawStemPlot(
     const x = margin.left + xScale(pt.x);
     const y = margin.top + yScale(pt.y);
 
-    // 竖线（茎）
     ctx.beginPath();
     ctx.moveTo(x, baseline);
     ctx.lineTo(x, y);
     ctx.stroke();
 
-    // 圆点标记
     ctx.beginPath();
     ctx.arc(x, y, 3, 0, 2 * Math.PI);
     ctx.fill();
@@ -185,7 +183,7 @@ export function drawStemPlot(
   ctx.restore();
 }
 
-/** 绘制 DFT 叠加层：DTFT 包络（浅色虚线）+ DFT 离散竖线（深色实线） */
+/** 绘制 DFT 叠加层：DTFT 包络（半透明）+ DFT 离散竖线（亮色） */
 export function drawDFTOverlay(
   ctx: CanvasRenderingContext2D,
   dftData: Point2D[],
@@ -197,10 +195,10 @@ export function drawDFTOverlay(
   // 先画 DTFT 包络（半透明虚线）
   if (dtftEnvelope.length > 1) {
     ctx.save();
-    ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = '#6366f1';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 3]);
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = '#818cf8';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
 
     const fx = margin.left + xScale(dtftEnvelope[0].x);
@@ -223,9 +221,9 @@ export function drawDFTOverlay(
   const baseline = margin.top + yScale(0);
 
   ctx.save();
-  ctx.strokeStyle = '#1e3a5f';
-  ctx.lineWidth = 2;
-  ctx.fillStyle = '#1e3a5f';
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.5;
+  ctx.fillStyle = '#f59e0b';
 
   for (const pt of dftData) {
     const x = margin.left + xScale(pt.x);

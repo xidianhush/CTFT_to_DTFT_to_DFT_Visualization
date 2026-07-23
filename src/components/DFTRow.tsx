@@ -10,11 +10,11 @@ export default function DFTRow() {
   const nPoints = useSignalStore((s) => s.nPoints);
 
   return (
-    <section className="rounded-lg border-2 border-purple-200 bg-purple-50/30 p-4">
+    <section className="rounded-lg border border-purple-800 bg-purple-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
-        <span className="rounded bg-purple-600 px-2 py-0.5 text-xs font-bold text-white">④ DFT</span>
+        <span className="rounded bg-purple-700 px-2 py-0.5 text-xs font-bold text-purple-100">④ DFT</span>
         <FormulaLabel formula="X[k] = \\sum_{n=0}^{N-1} x[n] e^{-j\\frac{2\\pi}{N}kn}" />
-        <span className="text-xs text-gray-400">频域采样 · N={nPoints}</span>
+        <span className="text-xs text-gray-500">频域采样 · N={nPoints}</span>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <SignalChart data={winTime} renderMode="stem" title="时域 x[n]·w[n]" xLabel="t (s)" yLabel="幅值" width={340} height={200} />
@@ -22,7 +22,7 @@ export default function DFTRow() {
           data={dftMag}
           renderMode="dft-overlay"
           overlayData={dftOverlay}
-          title="DFT 幅度谱（叠加补零DTFT）"
+          title="DFT 幅度谱（叠加 DTFT 包络）"
           xLabel="f (Hz)"
           yLabel="|X[k]|"
           width={340}

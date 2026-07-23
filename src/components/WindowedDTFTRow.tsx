@@ -9,14 +9,15 @@ export default function WindowedDTFTRow() {
   const winDtftPhase = useSignalStore((s) => s.winDtftPhase);
   const windowType = useSignalStore((s) => s.windowType);
   const nPoints = useSignalStore((s) => s.nPoints);
+  const sampleRate = useSignalStore((s) => s.sampleRate);
 
   return (
-    <section className="rounded-lg border-2 border-amber-200 bg-amber-50/30 p-4">
+    <section className="rounded-lg border border-amber-800 bg-amber-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
-        <span className="rounded bg-amber-600 px-2 py-0.5 text-xs font-bold text-white">③ 加窗DTFT</span>
+        <span className="rounded bg-amber-700 px-2 py-0.5 text-xs font-bold text-amber-100">③ 加窗DTFT</span>
         <FormulaLabel formula="X_w(e^{j\\omega}) = \\sum_{n=0}^{N-1} x[n]w[n] e^{-j\\omega n}" />
-        <span className="text-xs text-gray-400">
-          {windowLabel(windowType)} · N={nPoints}
+        <span className="text-xs text-gray-500">
+          {windowLabel(windowType)} · N={nPoints} · 周期 = {sampleRate} Hz
         </span>
       </div>
       <div className="grid grid-cols-3 gap-3">

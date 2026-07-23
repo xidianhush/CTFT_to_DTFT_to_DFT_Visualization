@@ -1,3 +1,6 @@
+/** 信号生成模式 */
+export type SignalMode = 'periodic' | 'custom';
+
 /** 信号类型 */
 export type SignalType = 'sine' | 'square' | 'sawtooth';
 

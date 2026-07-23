@@ -1,11 +1,13 @@
 import { create } from 'zustand';
-import { SignalType, WindowType, Point2D } from '../types';
-import { generateSignal, sampleSignal, applyWindow, linspace } from '../utils/mathUtils';
-import { computeCTFT, computeDTFT, computeDFT, computeZeroPaddedDFT } from '../utils/fftUtils';
+import { SignalType, WindowType, SignalMode, Point2D } from '../types';
+import { generateSignal, sampleSignal, applyWindow, linspace, evaluateCustomSignal } from '../utils/mathUtils';
+import { computeCTFT, computeDTFT, computeDFT } from '../utils/fftUtils';
 
 interface SignalStore {
   // 用户参数
+  signalMode: SignalMode;
   signalType: SignalType;
+  customExpression: string;
   baseFrequency: number;
   amplitude: number;
   sampleRate: number;
@@ -34,6 +36,8 @@ interface SignalStore {
 
   // Actions
   setSignalType: (t: SignalType) => void;
+  setSignalMode: (m: SignalMode) => void;
+  setCustomExpression: (e: string) => void;
   setBaseFrequency: (f: number) => void;
   setAmplitude: (a: number) => void;
   setSampleRate: (fs: number) => void;
@@ -46,7 +50,9 @@ const DURATION = 0.1;
 const CTFT_OVERSAMPLE = 50;
 
 export const useSignalStore = create<SignalStore>((set, get) => ({
+  signalMode: 'periodic',
   signalType: 'sine',
+  customExpression: 'exp(-20*t) * sin(2*pi*80*t)',
   baseFrequency: 50,
   amplitude: 1,
   sampleRate: 200,
@@ -58,7 +64,9 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
   winTime: [], winDtftMag: [], winDtftPhase: [],
   dftMag: [], dftPhase: [], dftOverlay: [],
 
+  setSignalMode: (m) => { set({ signalMode: m }); get().computeAllSignals(); },
   setSignalType: (t) => { set({ signalType: t }); get().computeAllSignals(); },
+  setCustomExpression: (e) => { set({ customExpression: e }); get().computeAllSignals(); },
   setBaseFrequency: (f) => { set({ baseFrequency: f }); get().computeAllSignals(); },
   setAmplitude: (a) => { set({ amplitude: a }); get().computeAllSignals(); },
   setSampleRate: (fs) => { set({ sampleRate: fs }); get().computeAllSignals(); },
@@ -67,13 +75,20 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
 
   computeAllSignals: () => {
     try {
-      const { signalType, baseFrequency, amplitude, sampleRate, windowType, nPoints } = get();
+      const { signalMode, signalType, customExpression, baseFrequency, amplitude, sampleRate, windowType, nPoints } = get();
 
       // === CTFT：极高采样率近似连续信号 ===
       const ctftFs = Math.max(CTFT_OVERSAMPLE * baseFrequency, 100);
       const ctftN = Math.max(Math.floor(DURATION * ctftFs), 10);
       const tCtft = linspace(0, DURATION, ctftN);
-      const ctftSignal = generateSignal(signalType, baseFrequency, amplitude, tCtft);
+
+      // 根据模式生成信号
+      let ctftSignal: number[];
+      if (signalMode === 'custom') {
+        ctftSignal = evaluateCustomSignal(customExpression, tCtft);
+      } else {
+        ctftSignal = generateSignal(signalType, baseFrequency, amplitude, tCtft);
+      }
       const ctftTime: Point2D[] = tCtft.map((t, i) => ({ x: t, y: ctftSignal[i] }));
       const ctft = computeCTFT(ctftSignal, tCtft, 4 * baseFrequency, 256);
 
@@ -95,17 +110,17 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
       // === 加窗后 DTFT（展示频谱泄露） ===
       const winDtft = computeDTFT(windowed, sampleRate, 256);
 
-      // === DFT（加窗序列的 N 点 DFT） ===
+      // === DFT（加窗序列的 N 点 DFT，仅基带 0 ~ Fs/2） ===
       const dft = computeDFT(windowed, sampleRate);
 
-      // === 补零 DFT（2048 点，作为 DFT 叠加背景） ===
-      const zeroPadded = computeZeroPaddedDFT(windowed, sampleRate, 2048);
+      // === DFT 叠加背景：用 DTFT 全周期范围作包络 ===
+      const dftOverlay = computeDTFT(windowed, sampleRate, 256);
 
       set({
         ctftTime, ctftMag: ctft.mag, ctftPhase: ctft.phase,
         dtftTime: sampled, dtftMag: dtft.mag, dtftPhase: dtft.phase,
         winTime, winDtftMag: winDtft.mag, winDtftPhase: winDtft.phase,
-        dftMag: dft.mag, dftPhase: dft.phase, dftOverlay: zeroPadded.mag,
+        dftMag: dft.mag, dftPhase: dft.phase, dftOverlay: dftOverlay.mag,
       });
     } catch (e) {
       console.error('computeAllSignals error:', e);

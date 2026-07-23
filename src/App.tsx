@@ -8,16 +8,14 @@ import DFTRow from './components/DFTRow';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
+  static getDerivedStateFromError(error: Error) { return { error }; }
   render() {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 p-8">
-          <div className="rounded-lg border border-red-300 bg-red-50 p-6 text-center">
-            <h2 className="mb-2 text-lg font-bold text-red-700">渲染错误</h2>
-            <pre className="text-sm text-red-600">{this.state.error.message}</pre>
+        <div className="flex min-h-screen items-center justify-center bg-gray-950 p-8">
+          <div className="rounded-lg border border-red-800 bg-red-950 p-6 text-center">
+            <h2 className="mb-2 text-lg font-bold text-red-400">渲染错误</h2>
+            <pre className="text-sm text-red-300">{this.state.error.message}</pre>
           </div>
         </div>
       );
@@ -28,19 +26,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 export default function App() {
   const computeAllSignals = useSignalStore((s) => s.computeAllSignals);
-
-  useEffect(() => {
-    computeAllSignals();
-  }, []);
+  useEffect(() => { computeAllSignals(); }, []);
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 px-4 py-6">
+      <div className="min-h-screen bg-gray-950 px-4 py-6 text-gray-200">
         <header className="mb-6 text-center">
-          <h1 className="text-2xl font-bold text-gray-800">
+          <h1 className="text-2xl font-bold text-gray-100">
             信号处理频谱演变可视化演示
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-gray-400">
             CTFT → DTFT → 加窗DTFT → DFT：采样、加窗截断与频域离散化对频谱的影响
           </p>
         </header>
@@ -49,14 +44,10 @@ export default function App() {
           <GlobalControls />
         </div>
 
-        {/* 流程示意 */}
-        <div className="mx-auto mb-4 flex max-w-7xl items-center justify-center gap-2 text-xs text-gray-400">
-          <span>连续信号</span>
-          <span className="text-lg">→</span>
-          <span>采样</span>
-          <span className="text-lg">→</span>
-          <span>加窗截断</span>
-          <span className="text-lg">→</span>
+        <div className="mx-auto mb-4 flex max-w-7xl items-center justify-center gap-2 text-xs text-gray-500">
+          <span>连续信号</span><span className="text-lg">→</span>
+          <span>采样</span><span className="text-lg">→</span>
+          <span>加窗截断</span><span className="text-lg">→</span>
           <span>频域离散化</span>
         </div>
 
@@ -67,12 +58,12 @@ export default function App() {
           <DFTRow />
         </div>
 
-        <footer className="mx-auto mt-6 max-w-7xl rounded-lg border border-gray-200 bg-white p-3 text-xs text-gray-500">
-          <span className="font-medium text-gray-700">图例：</span>
+        <footer className="mx-auto mt-6 max-w-7xl rounded-lg border border-gray-800 bg-gray-900 p-3 text-xs text-gray-500">
+          <span className="font-medium text-gray-400">图例：</span>
           DFT 行中，
-          <span className="mx-1 inline-block h-3 w-6 rounded border border-dashed border-indigo-400 bg-indigo-200/50" />
-          浅色虚线 = 补零 DTFT 连续包络，
-          <span className="mx-1 inline-block h-0.5 w-6 rounded bg-blue-900" />
+          <span className="mx-1 inline-block h-3 w-6 rounded border border-dashed border-indigo-500 bg-indigo-500/20" />
+          浅色虚线 = DTFT 包络，
+          <span className="mx-1 inline-block h-0.5 w-6 rounded bg-amber-500" />
           深色实线 = DFT 离散采样点
         </footer>
       </div>
