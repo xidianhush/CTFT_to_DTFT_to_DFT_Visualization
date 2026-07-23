@@ -7,23 +7,18 @@ export type WindowType = 'rect' | 'hann' | 'hamming' | 'blackman';
 /** 渲染模式 */
 export type RenderMode = 'continuous' | 'stem' | 'dft-overlay';
 
-/** 二维坐标点 */
+/** 二维坐标点（时域/频域通用） */
 export interface Point2D {
   x: number;
   y: number;
 }
 
-/** 频谱点（幅度谱） */
-export interface SpectrumPoint {
-  freq: number; // Hz
-  amp: number;  // 幅度
-}
-
-/** DFT 离散频谱点 */
-export interface DFTPoint {
-  index: number;  // k
-  freq: number;   // Hz
-  amp: number;    // 幅度
+/** 频谱计算结果（幅值+相位） */
+export interface SpectrumResult {
+  /** 幅度谱点 */
+  mag: Point2D[];
+  /** 相位谱点 */
+  phase: Point2D[];
 }
 
 /** SignalChart 组件 Props */
@@ -35,6 +30,7 @@ export interface SignalChartProps {
   yLabel?: string;
   width?: number;
   height?: number;
-  /** DFT-overlay 模式下额外的 DTFT 包络数据 */
   overlayData?: Point2D[];
+  /** 相位图模式下 Y 轴范围固定为 [-π, π] */
+  fixedYRange?: boolean;
 }

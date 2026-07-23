@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { SignalType, WindowType, Point2D, SpectrumPoint } from '../types';
+import { SignalType, WindowType, Point2D } from '../types';
 import { generateSignal, sampleSignal, applyWindow, linspace } from '../utils/mathUtils';
-import { computeCTFTApprox, computeDTFTEnvelope, computeDFT, mapDFTToFreq } from '../utils/fftUtils';
+import { computeCTFT, computeDTFT, computeDFT, computeZeroPaddedDFT } from '../utils/fftUtils';
 
 interface SignalStore {
   // 用户参数
@@ -10,14 +10,27 @@ interface SignalStore {
   amplitude: number;
   sampleRate: number;
   windowType: WindowType;
+  nPoints: number;
 
-  // 计算输出
-  timeDomainData: Point2D[];
-  sampledTimeData: Point2D[];
-  windowedTimeData: Point2D[];
-  ctftData: SpectrumPoint[];
-  dtftData: Point2D[];
-  dftData: Point2D[];
+  // Row 1: CTFT
+  ctftTime: Point2D[];
+  ctftMag: Point2D[];
+  ctftPhase: Point2D[];
+
+  // Row 2: DTFT（采样后，无限长）
+  dtftTime: Point2D[];
+  dtftMag: Point2D[];
+  dtftPhase: Point2D[];
+
+  // Row 3: 加窗 DTFT（有限长，频谱泄露）
+  winTime: Point2D[];
+  winDtftMag: Point2D[];
+  winDtftPhase: Point2D[];
+
+  // Row 4: DFT（频域采样 + 补零 DTFT 叠加）
+  dftMag: Point2D[];
+  dftPhase: Point2D[];
+  dftOverlay: Point2D[];
 
   // Actions
   setSignalType: (t: SignalType) => void;
@@ -25,11 +38,12 @@ interface SignalStore {
   setAmplitude: (a: number) => void;
   setSampleRate: (fs: number) => void;
   setWindowType: (w: WindowType) => void;
+  setNPoints: (n: number) => void;
   computeAllSignals: () => void;
 }
 
-const DURATION = 0.1; // 100ms 窗口，展示几个周期
-const CTFT_OVERSAMPLE = 50; // CTFT 过采样倍数
+const DURATION = 0.1;
+const CTFT_OVERSAMPLE = 50;
 
 export const useSignalStore = create<SignalStore>((set, get) => ({
   signalType: 'sine',
@@ -37,74 +51,61 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
   amplitude: 1,
   sampleRate: 200,
   windowType: 'rect',
+  nPoints: 20,
 
-  timeDomainData: [],
-  sampledTimeData: [],
-  windowedTimeData: [],
-  ctftData: [],
-  dtftData: [],
-  dftData: [],
+  ctftTime: [], ctftMag: [], ctftPhase: [],
+  dtftTime: [], dtftMag: [], dtftPhase: [],
+  winTime: [], winDtftMag: [], winDtftPhase: [],
+  dftMag: [], dftPhase: [], dftOverlay: [],
 
-  setSignalType: (t) => {
-    set({ signalType: t });
-    get().computeAllSignals();
-  },
-  setBaseFrequency: (f) => {
-    set({ baseFrequency: f });
-    get().computeAllSignals();
-  },
-  setAmplitude: (a) => {
-    set({ amplitude: a });
-    get().computeAllSignals();
-  },
-  setSampleRate: (fs) => {
-    set({ sampleRate: fs });
-    get().computeAllSignals();
-  },
-  setWindowType: (w) => {
-    set({ windowType: w });
-    get().computeAllSignals();
-  },
+  setSignalType: (t) => { set({ signalType: t }); get().computeAllSignals(); },
+  setBaseFrequency: (f) => { set({ baseFrequency: f }); get().computeAllSignals(); },
+  setAmplitude: (a) => { set({ amplitude: a }); get().computeAllSignals(); },
+  setSampleRate: (fs) => { set({ sampleRate: fs }); get().computeAllSignals(); },
+  setWindowType: (w) => { set({ windowType: w }); get().computeAllSignals(); },
+  setNPoints: (n) => { set({ nPoints: n }); get().computeAllSignals(); },
 
   computeAllSignals: () => {
     try {
-      const { signalType, baseFrequency, amplitude, sampleRate, windowType } = get();
+      const { signalType, baseFrequency, amplitude, sampleRate, windowType, nPoints } = get();
 
-      // === CTFT：用极高采样率近似连续信号 ===
+      // === CTFT：极高采样率近似连续信号 ===
       const ctftFs = Math.max(CTFT_OVERSAMPLE * baseFrequency, 100);
       const ctftN = Math.max(Math.floor(DURATION * ctftFs), 10);
       const tCtft = linspace(0, DURATION, ctftN);
       const ctftSignal = generateSignal(signalType, baseFrequency, amplitude, tCtft);
-      const ctftTimeData: Point2D[] = tCtft.map((t, i) => ({ x: t, y: ctftSignal[i] }));
-      const ctftSpectrum = computeCTFTApprox(ctftSignal, tCtft, 4 * baseFrequency, 512);
+      const ctftTime: Point2D[] = tCtft.map((t, i) => ({ x: t, y: ctftSignal[i] }));
+      const ctft = computeCTFT(ctftSignal, tCtft, 4 * baseFrequency, 256);
 
-      // === 采样 ===
+      // === 采样（理想采样） ===
       const sampled = sampleSignal(ctftSignal, tCtft, sampleRate, DURATION);
-
-      // === DTFT ===
       const sampledValues = sampled.map((p) => p.y);
-      const dtftEnvelope = computeDTFTEnvelope(sampledValues, 512);
-      const dtftFreqData: Point2D[] = dtftEnvelope.map((p) => ({
-        x: (p.x * sampleRate) / (2 * Math.PI),
-        y: p.y,
-      }));
 
-      // === DFT（加窗后） ===
-      const windowed = applyWindow(sampledValues, windowType);
-      const windowedTimeData: Point2D[] = sampled.map((p, i) => ({
+      // === DTFT（无限长序列的 DTFT） ===
+      const dtft = computeDTFT(sampledValues, sampleRate, 256);
+
+      // === 加窗（取前 N 点，应用窗函数） ===
+      const truncated = sampledValues.slice(0, nPoints);
+      const windowed = applyWindow(truncated, windowType);
+      const winTime: Point2D[] = sampled.slice(0, nPoints).map((p, i) => ({
         x: p.x,
         y: windowed[i],
       }));
-      const dftRaw = computeDFT(windowed);
-      const dftFreqData = mapDFTToFreq(dftRaw, sampleRate);
+
+      // === 加窗后 DTFT（展示频谱泄露） ===
+      const winDtft = computeDTFT(windowed, sampleRate, 256);
+
+      // === DFT（加窗序列的 N 点 DFT） ===
+      const dft = computeDFT(windowed, sampleRate);
+
+      // === 补零 DFT（2048 点，作为 DFT 叠加背景） ===
+      const zeroPadded = computeZeroPaddedDFT(windowed, sampleRate, 2048);
 
       set({
-        timeDomainData: ctftTimeData,
-        sampledTimeData: sampled,
-        windowedTimeData,
-        ctftData: ctftSpectrum,
-        dtftData: dtftFreqData,
-        dftData: dftFreqData,
+        ctftTime, ctftMag: ctft.mag, ctftPhase: ctft.phase,
+        dtftTime: sampled, dtftMag: dtft.mag, dtftPhase: dtft.phase,
+        winTime, winDtftMag: winDtft.mag, winDtftPhase: winDtft.phase,
+        dftMag: dft.mag, dftPhase: dft.phase, dftOverlay: zeroPadded.mag,
       });
     } catch (e) {
       console.error('computeAllSignals error:', e);

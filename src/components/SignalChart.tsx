@@ -18,6 +18,7 @@ export default function SignalChart({
   width = 520,
   height = 250,
   overlayData,
+  fixedYRange,
 }: SignalChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -28,7 +29,6 @@ export default function SignalChart({
 
   const xMax = useMemo(() => {
     if (data.length === 0) return 1;
-    // DFT-overlay 模式，包络范围由 DTFT 包络决定
     const candidates = [data[data.length - 1].x];
     if (overlayData && overlayData.length > 0) {
       candidates.push(overlayData[overlayData.length - 1].x);
@@ -37,6 +37,7 @@ export default function SignalChart({
   }, [data, overlayData]);
 
   const yMax = useMemo(() => {
+    if (fixedYRange) return Math.PI;
     if (data.length === 0) return 1;
     let max = 0;
     for (const pt of data) max = Math.max(max, Math.abs(pt.y));
@@ -44,7 +45,7 @@ export default function SignalChart({
       for (const pt of overlayData) max = Math.max(max, Math.abs(pt.y));
     }
     return max * 1.15 || 1;
-  }, [data, overlayData]);
+  }, [data, overlayData, fixedYRange]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
