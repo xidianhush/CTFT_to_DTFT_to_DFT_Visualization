@@ -6,11 +6,6 @@ function phase(real: number, imag: number): number {
   return Math.atan2(imag, real);
 }
 
-/** 幅度归一化因子 */
-function mag(real: number, imag: number, N: number): number {
-  return Math.sqrt(real * real + imag * imag) / N;
-}
-
 /**
  * 近似计算 CTFT（连续时间傅里叶变换）。
  * 展示正负频率的对称频谱。
@@ -71,17 +66,19 @@ export function computeDTFT(
       imag -= samples[n] * Math.sin(omega * n);
     }
     const f = (omega * Fs) / (2 * Math.PI);
-    magData.push({ x: f, y: mag(real, imag, N) });
+    const amp = Math.sqrt(real * real + imag * imag) / N;
+    magData.push({ x: f, y: amp });
     phaseData.push({ x: f, y: phase(real, imag) });
   }
   return { mag: magData, phase: phaseData };
 }
 
 /**
- * 计算 DFT（离散傅里叶变换）
- * @param samples 时域采样序列（长度 N）
+ * 计算精确 N 点 DFT（离散傅里叶变换），不补零。
+ * 频率轴严格对齐 DTFT 的 N 个等间隔采样点。
+ *
+ * @param samples 时域采样序列（长度 N，≤256 适合直接计算）
  * @param Fs 采样率
- * @returns 前 N/2+1 个频点的幅度和相位
  */
 export function computeDFT(
   samples: number[],
@@ -101,22 +98,8 @@ export function computeDFT(
       imag += samples[n] * Math.sin(angle);
     }
     const f = dftIndexToFreq(k, N, Fs);
-    magData.push({ x: f, y: mag(real, imag, N) });
+    magData.push({ x: f, y: Math.sqrt(real * real + imag * imag) / N });
     phaseData.push({ x: f, y: phase(real, imag) });
   }
   return { mag: magData, phase: phaseData };
-}
-
-/**
- * 补零 DFT：将 N 点序列补零到 padTo 点后做 DFT，
- * 得到更高频率分辨率的 DTFT 采样（用于 DFT 叠加背景）
- */
-export function computeZeroPaddedDFT(
-  samples: number[],
-  Fs: number,
-  padTo: number = 2048,
-): SpectrumResult {
-  const padded = new Float64Array(padTo);
-  padded.set(samples);
-  return computeDFT(Array.from(padded), Fs);
 }

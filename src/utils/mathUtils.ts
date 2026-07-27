@@ -91,6 +91,7 @@ export function applyWindow(samples: number[], windowType: WindowType): number[]
 
 /** 计算窗函数在位置 n 的值 */
 function windowValue(n: number, N: number, type: WindowType): number {
+  if (N <= 1) return 1;
   switch (type) {
     case 'rect':
       return 1;
@@ -122,22 +123,123 @@ export function windowLabel(type: WindowType): string {
 
 // ============ 自定义信号 ============
 
+import { parse, type EvalFunction } from 'mathjs';
+
+/** 辅助：找匹配的 }（处理嵌套） */
+function matchBrace(str: string, start: number): number {
+  let depth = 1;
+  for (let i = start + 1; i < str.length; i++) {
+    if (str[i] === '{') depth++;
+    if (str[i] === '}') depth--;
+    if (depth === 0) return i;
+  }
+  return -1;
+}
+
 /**
- * 安全求值用户输入的非周期信号表达式。
- * 可用变量：t（时间），可用函数：sin, cos, exp, abs, sqrt, pi
- * 例如："exp(-20*t) * sin(2*pi*80*t)"
+ * LaTeX 公式 → math.js 表达式（薄转换层）。
+ * math.js 原生处理 ^、函数、优先级、除零等，我们只需处理 LaTeX 特有语法。
+ */
+function latexToMathJS(expr: string): string {
+  let s = expr;
+
+  // e^{...} → e^(...) 和 var^{...} → var^(...)
+  let idx = s.length;
+  while ((idx = s.lastIndexOf('^{', idx - 1)) !== -1) {
+    const end = matchBrace(s, idx + 1);
+    if (end === -1) break;
+    const content = s.slice(idx + 2, end);
+    // 找 ^{ 前面的变量名（可能为空，表示 e^{...}）
+    let varStart = idx - 1;
+    while (varStart >= 0 && /[a-zA-Z0-9.]/.test(s[varStart])) varStart--;
+    varStart++;
+    const varName = s.slice(varStart, idx) || 'e'; // 默认为 e
+    s = s.slice(0, varStart) + varName + '^(' + content + ')' + s.slice(end + 1);
+    idx = varStart;
+  }
+
+  // \frac{a}{b} → (a)/(b)
+  idx = 0;
+  while ((idx = s.indexOf('\\frac', idx)) !== -1) {
+    const b1 = idx + 5;
+    if (s[b1] !== '{') { idx++; continue; }
+    const e1 = matchBrace(s, b1);
+    if (e1 === -1) { idx++; continue; }
+    const b2 = e1 + 1;
+    if (s[b2] !== '{') { idx = e1 + 1; continue; }
+    const e2 = matchBrace(s, b2);
+    if (e2 === -1) { idx = e1 + 1; continue; }
+    const num = s.slice(b1 + 1, e1);
+    const den = s.slice(b2 + 1, e2);
+    s = s.slice(0, idx) + '(' + num + ')/(' + den + ')' + s.slice(e2 + 1);
+  }
+
+  // LaTeX 命令 → 标准函数名
+  s = s.replace(/\\sin/g, 'sin');
+  s = s.replace(/\\cos/g, 'cos');
+  s = s.replace(/\\tan/g, 'tan');
+  s = s.replace(/\\exp/g, 'exp');
+  s = s.replace(/\\ln/g, 'log');
+  s = s.replace(/\\log/g, 'log');
+  s = s.replace(/\\sqrt/g, 'sqrt');
+  s = s.replace(/\\pi/g, 'pi');
+  s = s.replace(/\\cdot/g, '*');
+  s = s.replace(/\\times/g, '*');
+
+  // 清理格式命令
+  s = s.replace(/\\left/g, '');
+  s = s.replace(/\\right/g, '');
+  s = s.replace(/\\,/g, '');
+  s = s.replace(/\\;/g, '');
+  s = s.replace(/\\!/g, '');
+
+  // 剩余花括号 → 普通括号
+  s = s.replace(/\{/g, '(');
+  s = s.replace(/\}/g, ')');
+
+  // 去掉空格
+  s = s.replace(/\s+/g, '');
+
+  // |...| → abs(...)
+  s = s.replace(/\|([^|]+)\|/g, 'abs($1)');
+
+  // 隐式乘法
+  s = s.replace(/(\d)([a-zA-Z])/g, '$1*$2');
+  s = s.replace(/\)([a-zA-Z\d])/g, ')*$1');
+  s = s.replace(/(\d)\(/g, '$1*(');
+  s = s.replace(/\)\(/g, ')*(');
+
+  return s;
+}
+
+/** math.js 编译缓存：避免每次参数变化都重新 parse */
+let cachedExpr = '';
+let cachedFn: EvalFunction | null = null;
+
+/**
+ * 使用 math.js 安全求值用户输入的非周期信号表达式。
+ * 支持 LaTeX 风格（如 e^{-{t^2}} \sin(2\pi \cdot 80t)）。
  */
 export function evaluateCustomSignal(expression: string, t: number[]): number[] {
-  // 用 new Function 创建求值器，注入数学函数
-  const fn = new Function(
-    't',
-    'sin', 'cos', 'exp', 'abs', 'sqrt',
-    'PI',
-    `return ${expression};`,
-  );
+  const mathExpr = latexToMathJS(expression);
+  console.log('[evaluateCustomSignal] 原始:', expression);
+  console.log('[evaluateCustomSignal] math.js:', mathExpr);
+
+  // 缓存：表达式不变则复用编译结果
+  if (mathExpr !== cachedExpr || !cachedFn) {
+    try {
+      cachedFn = parse(mathExpr).compile();
+      cachedExpr = mathExpr;
+    } catch (e) {
+      console.error('[evaluateCustomSignal] parse 失败:', e);
+      return t.map(() => 0);
+    }
+  }
+
   return t.map((ti) => {
     try {
-      return fn(ti, Math.sin, Math.cos, Math.exp, Math.abs, Math.sqrt, Math.PI);
+      const val = cachedFn!.evaluate({ t: ti, x: ti });
+      return isFinite(val as number) ? (val as number) : 0;
     } catch {
       return 0;
     }

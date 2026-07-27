@@ -49,8 +49,8 @@ export default function GlobalControls() {
           <div className="flex flex-1 items-center gap-2">
             <label className="text-sm font-medium whitespace-nowrap text-gray-300">f(t) =</label>
             <input type="text" value={customExpression} onChange={(e) => setCustomExpression(e.target.value)}
-              className={`flex-1 font-mono ${inputCls}`} placeholder="exp(-20*t) * sin(2*pi*80*t)" spellCheck={false} />
-            <span className="text-xs text-gray-500 whitespace-nowrap">可用: t, sin, cos, exp, abs, sqrt, pi</span>
+              className={`flex-1 font-mono ${inputCls}`} placeholder="e^{-10t} \sin(2\pi \cdot 80t)" spellCheck={false} />
+            <span className="text-xs text-gray-500 whitespace-nowrap">{'LaTeX: e^{...}, \\sin, \\cos, \\pi, \\sqrt, \\cdot, t'}</span>
           </div>
         )}
       </div>
@@ -90,9 +90,20 @@ export default function GlobalControls() {
 
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium text-gray-300">N：</label>
-          <input type="number" min={2} max={256} step={2} value={nPoints}
-            onChange={(e) => setNPoints(Math.max(2, Number(e.target.value) || 2))}
-            className={`w-16 ${inputCls}`} />
+          <input
+            type="text" inputMode="numeric" pattern="[0-9]*"
+            value={nPoints}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                setNPoints(1);
+                return;
+              }
+              const n = parseInt(raw, 10);
+              if (!isNaN(n) && n >= 1) setNPoints(n);
+            }}
+            className={`w-16 ${inputCls}`}
+          />
           <span className="text-xs text-gray-500">点</span>
         </div>
       </div>

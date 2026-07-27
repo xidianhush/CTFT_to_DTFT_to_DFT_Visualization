@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { SignalType, WindowType, SignalMode, Point2D } from '../types';
 import { generateSignal, sampleSignal, applyWindow, linspace, evaluateCustomSignal } from '../utils/mathUtils';
-import { computeCTFT, computeDTFT, computeDFT } from '../utils/fftUtils';
+import { computeCTFT, computeDTFT } from '../utils/fftUtils';
 
 interface SignalStore {
   // 用户参数
@@ -29,10 +29,11 @@ interface SignalStore {
   winDtftMag: Point2D[];
   winDtftPhase: Point2D[];
 
-  // Row 4: DFT（频域采样 + 补零 DTFT 叠加）
+  // Row 4: DFT（频域采样 + DTFT 包络叠加）
   dftMag: Point2D[];
   dftPhase: Point2D[];
-  dftOverlay: Point2D[];
+  dftOverlayMag: Point2D[];
+  dftOverlayPhase: Point2D[];
 
   // Actions
   setSignalType: (t: SignalType) => void;
@@ -46,13 +47,12 @@ interface SignalStore {
   computeAllSignals: () => void;
 }
 
-const DURATION = 0.1;
 const CTFT_OVERSAMPLE = 50;
 
 export const useSignalStore = create<SignalStore>((set, get) => ({
   signalMode: 'periodic',
   signalType: 'sine',
-  customExpression: 'exp(-20*t) * sin(2*pi*80*t)',
+  customExpression: 'e^{-10t} \\sin(2\\pi \\cdot 80t)',
   baseFrequency: 50,
   amplitude: 1,
   sampleRate: 200,
@@ -62,7 +62,7 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
   ctftTime: [], ctftMag: [], ctftPhase: [],
   dtftTime: [], dtftMag: [], dtftPhase: [],
   winTime: [], winDtftMag: [], winDtftPhase: [],
-  dftMag: [], dftPhase: [], dftOverlay: [],
+  dftMag: [], dftPhase: [], dftOverlayMag: [], dftOverlayPhase: [],
 
   setSignalMode: (m) => { set({ signalMode: m }); get().computeAllSignals(); },
   setSignalType: (t) => { set({ signalType: t }); get().computeAllSignals(); },
@@ -77,10 +77,13 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
     try {
       const { signalMode, signalType, customExpression, baseFrequency, amplitude, sampleRate, windowType, nPoints } = get();
 
+      // 动态计算信号时长：确保至少能采样到 nPoints 个点
+      const duration = Math.max(0.1, nPoints / sampleRate);
+
       // === CTFT：极高采样率近似连续信号 ===
       const ctftFs = Math.max(CTFT_OVERSAMPLE * baseFrequency, 100);
-      const ctftN = Math.max(Math.floor(DURATION * ctftFs), 10);
-      const tCtft = linspace(0, DURATION, ctftN);
+      const ctftN = Math.max(Math.floor(duration * ctftFs), 10);
+      const tCtft = linspace(0, duration, ctftN);
 
       // 根据模式生成信号
       let ctftSignal: number[];
@@ -93,7 +96,7 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
       const ctft = computeCTFT(ctftSignal, tCtft, 4 * baseFrequency, 256);
 
       // === 采样（理想采样） ===
-      const sampled = sampleSignal(ctftSignal, tCtft, sampleRate, DURATION);
+      const sampled = sampleSignal(ctftSignal, tCtft, sampleRate, duration);
       const sampledValues = sampled.map((p) => p.y);
 
       // === DTFT（无限长序列的 DTFT） ===
@@ -107,20 +110,45 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
         y: windowed[i],
       }));
 
-      // === 加窗后 DTFT（展示频谱泄露） ===
-      const winDtft = computeDTFT(windowed, sampleRate, 256);
+      // === 加窗后 DTFT（ω∈[-2π,2π] → f∈[-Fs,Fs]，2个周期，展示周期性频谱泄露） ===
+      const winDtft = computeDTFT(windowed, sampleRate, 512, -2 * Math.PI, 2 * Math.PI);
 
-      // === DFT（加窗序列的 N 点 DFT，仅基带 0 ~ Fs/2） ===
-      const dft = computeDFT(windowed, sampleRate);
+      // === 全 N 点 DFT，在 [-Fs, Fs] 上显示两个周期 ===
+      const N_dft = windowed.length;
+      const dftBins: { real: number; imag: number }[] = [];
+      for (let k = 0; k < N_dft; k++) {
+        let real = 0, imag = 0;
+        for (let n = 0; n < N_dft; n++) {
+          const angle = (-2 * Math.PI * k * n) / N_dft;
+          real += windowed[n] * Math.cos(angle);
+          imag += windowed[n] * Math.sin(angle);
+        }
+        dftBins.push({ real, imag });
+      }
 
-      // === DFT 叠加背景：用 DTFT 全周期范围作包络 ===
-      const dftOverlay = computeDTFT(windowed, sampleRate, 256);
+      const dftMag: Point2D[] = [];
+      const dftPhase: Point2D[] = [];
+      for (let period = -1; period <= 0; period++) {
+        for (let k = 0; k < N_dft; k++) {
+          const f = (k * sampleRate) / N_dft + period * sampleRate;
+          const { real, imag } = dftBins[k];
+          dftMag.push({ x: f, y: Math.sqrt(real * real + imag * imag) / N_dft });
+          dftPhase.push({ x: f, y: Math.atan2(imag, real) });
+        }
+      }
+      dftMag.sort((a, b) => a.x - b.x);
+      dftPhase.sort((a, b) => a.x - b.x);
+
+      // === DFT 叠加背景：直接复用第三板块 DTFT（同为 [-Fs, Fs]，像素级一致） ===
+      const dftOverlayMag = winDtft.mag;
+      const dftOverlayPhase = winDtft.phase;
 
       set({
         ctftTime, ctftMag: ctft.mag, ctftPhase: ctft.phase,
         dtftTime: sampled, dtftMag: dtft.mag, dtftPhase: dtft.phase,
         winTime, winDtftMag: winDtft.mag, winDtftPhase: winDtft.phase,
-        dftMag: dft.mag, dftPhase: dft.phase, dftOverlay: dftOverlay.mag,
+        dftMag, dftPhase,
+        dftOverlayMag, dftOverlayPhase,
       });
     } catch (e) {
       console.error('computeAllSignals error:', e);

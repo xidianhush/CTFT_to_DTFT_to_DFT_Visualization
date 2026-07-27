@@ -6,7 +6,8 @@ export default function DFTRow() {
   const winTime = useSignalStore((s) => s.winTime);
   const dftMag = useSignalStore((s) => s.dftMag);
   const dftPhase = useSignalStore((s) => s.dftPhase);
-  const dftOverlay = useSignalStore((s) => s.dftOverlay);
+  const dftOverlayMag = useSignalStore((s) => s.dftOverlayMag);
+  const dftOverlayPhase = useSignalStore((s) => s.dftOverlayPhase);
   const nPoints = useSignalStore((s) => s.nPoints);
 
   return (
@@ -21,14 +22,24 @@ export default function DFTRow() {
         <SignalChart
           data={dftMag}
           renderMode="dft-overlay"
-          overlayData={dftOverlay}
+          overlayData={dftOverlayMag}
           title="DFT 幅度谱（叠加 DTFT 包络）"
           xLabel="f (Hz)"
           yLabel="|X[k]|"
           width={340}
           height={200}
         />
-        <SignalChart data={dftPhase} renderMode="stem" title="DFT 相位谱" xLabel="f (Hz)" yLabel="相位 (rad)" width={340} height={200} fixedYRange />
+        <SignalChart
+          data={dftPhase}
+          renderMode="dft-overlay"
+          overlayData={dftOverlayPhase}
+          title="DFT 相位谱（叠加 DTFT 包络）"
+          xLabel="f (Hz)"
+          yLabel="相位 (rad)"
+          width={340}
+          height={200}
+          fixedYRange
+        />
       </div>
     </section>
   );
