@@ -13,7 +13,7 @@ export default function CTFTRow() {
     <section className="rounded-lg border border-blue-800 bg-blue-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
         <span className="rounded bg-blue-700 px-2 py-0.5 text-xs font-bold text-blue-100">① CTFT</span>
-        <FormulaLabel formula="X(j\\Omega) = \\int_{-\\infty}^{\\infty} x(t) e^{-j\\Omega t} dt" />
+        <FormulaLabel formula={String.raw`X(j\Omega) = \int_{-\infty}^{\infty} x(t) e^{-j\Omega t} dt`} />
         {signalMode === 'custom' ? (
           <FormulaLabel formula={customExpression} />
         ) : (

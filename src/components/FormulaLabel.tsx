@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import katex from 'katex';
 
 interface FormulaLabelProps {
@@ -10,13 +10,20 @@ export default function FormulaLabel({ formula, className = '' }: FormulaLabelPr
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (ref.current) {
-      katex.render(formula, ref.current, {
-        throwOnError: false,
-        output: 'html',
-      });
+    const el = ref.current;
+    if (!el) return;
+    try {
+      katex.render(formula, el, { throwOnError: false });
+    } catch {
+      el.textContent = formula;
     }
   }, [formula]);
 
-  return <span ref={ref} className={className} />;
+  return (
+    <span
+      ref={ref}
+      className={className}
+      style={{ flexShrink: 0 }}
+    />
+  );
 }

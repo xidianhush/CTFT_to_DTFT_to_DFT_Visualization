@@ -15,7 +15,7 @@ export default function WindowedDTFTRow() {
     <section className="rounded-lg border border-amber-800 bg-amber-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
         <span className="rounded bg-amber-700 px-2 py-0.5 text-xs font-bold text-amber-100">③ 加窗DTFT</span>
-        <FormulaLabel formula="X_w(e^{j\\omega}) = \\sum_{n=0}^{N-1} x[n]w[n] e^{-j\\omega n}" />
+        <FormulaLabel formula={String.raw`X_w(e^{j\omega}) = \sum_{n=0}^{N-1} x[n]w[n] e^{-j\omega n}`} />
         <span className="text-xs text-gray-500">
           {windowLabel(windowType)} · N={nPoints} · 周期 = {sampleRate} Hz
         </span>

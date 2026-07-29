@@ -14,7 +14,7 @@ export default function DTFTRow() {
     <section className="rounded-lg border border-green-800 bg-green-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
         <span className="rounded bg-green-700 px-2 py-0.5 text-xs font-bold text-green-100">② DTFT</span>
-        <FormulaLabel formula="X(e^{j\\omega}) = \\sum_{n=-\\infty}^{\\infty} x[n] e^{-j\\omega n}" />
+        <FormulaLabel formula={String.raw`X(e^{j\omega}) = \sum_{n=-\infty}^{\infty} x[n] e^{-j\omega n}`} />
         <span className="text-xs text-gray-500">
           采样 F_s={sampleRate} Hz · 周期 = {sampleRate} Hz
           {signalMode === 'periodic' && sampleRate < 2 * baseFrequency && (
