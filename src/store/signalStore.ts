@@ -77,26 +77,33 @@ export const useSignalStore = create<SignalStore>((set, get) => ({
     try {
       const { signalMode, signalType, customExpression, baseFrequency, amplitude, sampleRate, windowType, nPoints } = get();
 
-      // 动态计算信号时长：确保至少能采样到 nPoints 个点
-      const duration = Math.max(0.1, nPoints / sampleRate);
+      // CTFT 显示时长：固定（与采样参数无关），展示约 4 个周期
+      const ctftDuration = Math.max(0.1, 4 / baseFrequency);
+      // 信号总时长：若 N 点采样需要更长则扩展
+      const totalDuration = Math.max(ctftDuration, nPoints / sampleRate);
 
       // === CTFT：极高采样率近似连续信号 ===
       const ctftFs = Math.max(CTFT_OVERSAMPLE * baseFrequency, 100);
-      const ctftN = Math.max(Math.floor(duration * ctftFs), 10);
-      const tCtft = linspace(0, duration, ctftN);
+      const ctftN = Math.max(Math.floor(totalDuration * ctftFs), 10);
+      const tFull = linspace(0, totalDuration, ctftN);
 
-      // 根据模式生成信号
-      let ctftSignal: number[];
+      // 生成完整信号
+      let fullSignal: number[];
       if (signalMode === 'custom') {
-        ctftSignal = evaluateCustomSignal(customExpression, tCtft);
+        fullSignal = evaluateCustomSignal(customExpression, tFull);
       } else {
-        ctftSignal = generateSignal(signalType, baseFrequency, amplitude, tCtft);
+        fullSignal = generateSignal(signalType, baseFrequency, amplitude, tFull);
       }
-      const ctftTime: Point2D[] = tCtft.map((t, i) => ({ x: t, y: ctftSignal[i] }));
-      const ctft = computeCTFT(ctftSignal, tCtft, 4 * baseFrequency, 256);
 
-      // === 采样（理想采样） ===
-      const sampled = sampleSignal(ctftSignal, tCtft, sampleRate, duration);
+      // CTFT 仅在固定显示时长上计算，不受采样参数影响
+      const ctftEndIdx = Math.min(ctftN - 1, Math.floor(ctftDuration / totalDuration * ctftN));
+      const tCtft = tFull.slice(0, ctftEndIdx + 1);
+      const ctftSignalSlice = fullSignal.slice(0, ctftEndIdx + 1);
+      const ctftTime: Point2D[] = tCtft.map((t, i) => ({ x: t, y: ctftSignalSlice[i] }));
+      const ctft = computeCTFT(ctftSignalSlice, tCtft, 4 * baseFrequency, 256);
+
+      // === 完整信号上采样 ===
+      const sampled = sampleSignal(fullSignal, tFull, sampleRate, totalDuration);
       const sampledValues = sampled.map((p) => p.y);
 
       // === DTFT（无限长序列的 DTFT） ===
