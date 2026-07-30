@@ -14,7 +14,7 @@ export default function DFTRow() {
     <section className="rounded-lg border border-purple-800 bg-purple-950/20 p-4">
       <div className="mb-3 flex items-center gap-3">
         <span className="rounded bg-purple-700 px-2 py-0.5 text-xs font-bold text-purple-100">④ DFT</span>
-        <FormulaLabel formula={String.raw`X[k] = \sum_{n=0}^{N-1} x[n] e^{-j\frac{2\pi}{N}kn}`} />
+        <FormulaLabel formula={String.raw`X[k] =  X_{\omega}(e ^ {j \omega}) | _ {\omega = 2 \pi k / N} = \sum_ {n = 0} ^ {N - 1} x [ n ] \omega [ n ] e ^ {- j 2 \pi k n / N}, \quad 0 \leq k \leq N - 1.`} />
         <span className="text-xs text-gray-500">频域采样 · N={nPoints}</span>
       </div>
       <div className="grid grid-cols-3 gap-3">
