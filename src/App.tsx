@@ -5,6 +5,7 @@ import CTFTRow from './components/CTFTRow';
 import DTFTRow from './components/DTFTRow';
 import WindowedDTFTRow from './components/WindowedDTFTRow';
 import DFTRow from './components/DFTRow';
+import AliasingLab from './components/AliasingLab';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -56,6 +57,7 @@ export default function App() {
           <DTFTRow />
           <WindowedDTFTRow />
           <DFTRow />
+          <AliasingLab />
         </div>
 
         <footer className="mx-auto mt-6 max-w-7xl rounded-lg border border-gray-800 bg-gray-900 p-3 text-xs text-gray-500">
